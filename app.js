@@ -205,7 +205,7 @@
     const quick = ['tick', 'session'].includes(it.type) && V.ws === CW();
     const todayOn = quick && L.isLogged(L.dayVal(S, it, T()));
     const b = badge(it, st, false).replace('class="badge', `class="badge${todayOn ? ' today' : ''}`);
-    return `<div class="row ${V.sel === it.id ? 'sel' : ''} ${isBoss ? 'boss' : ''}" data-a="row" data-v="${it.id}">
+    return `<div class="row ${V.sel === it.id ? 'sel' : ''} ${it.type === 'milestone' && st.hit ? 'done' : ''} ${isBoss ? 'boss' : ''}" data-a="row" data-v="${it.id}">
       ${quick ? `<button class="quick" data-a="q" data-v="${it.id}" aria-label="${it.type === 'tick' ? 'Tick today' : 'Log a session today'}">${b}</button>` : b}
       <div class="name">${isBoss ? '<span class="tag">BOSS</span>' : ''}${esc(it.name)}${att ? `<small style="color:var(--gold)">${esc(att)}</small>` : shared}</div>
       <div class="prog tnum ${cls}">${prog}${sub}</div>${att ? '<span class="dia"></span>' : ''}</div>`;
