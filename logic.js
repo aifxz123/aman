@@ -36,8 +36,10 @@
   const themeById = (S, id) => S.plan.themes.find((t) => t.id === id);
   // An item belongs to a week if it was live at some point during it
   const activeIn = (it, ws) => (!it.archived || it.archived > ws) && (!it.added || weekStart(it.added) <= ws);
-  const itemsFor = (S, themeId, section, ws) => S.plan.items.filter((i) => i.themes.includes(themeId) && i.section === section && activeIn(i, ws));
-  const allWeekItems = (S, ws) => S.plan.items.filter((i) => i.section === 'week' && activeIn(i, ws));
+  // A finished milestone drops off from the week after it was finished
+  const doneBefore = (S, it, ws) => it.type === 'milestone' && !!(S.ms[it.id] || {}).done && weekStart(S.ms[it.id].done) < ws;
+  const itemsFor = (S, themeId, section, ws) => S.plan.items.filter((i) => i.themes.includes(themeId) && i.section === section && activeIn(i, ws) && !doneBefore(S, i, ws));
+  const allWeekItems = (S, ws) => S.plan.items.filter((i) => i.section === 'week' && activeIn(i, ws) && !doneBefore(S, i, ws));
 
   const DAILY_TYPES = ['tick', 'session', 'number', 'sleep'];
   const ENTRY_TYPES = ['oneliner', 'yesno', 'list', 'money'];
@@ -93,6 +95,10 @@
       case 'list': {
         const es = (S.entries[it.id] || []).filter((e) => days.includes(e.d)); r.list = es;
         r.val = es.length; r.text = target ? `${r.val}/${target}` : `${r.val}`; break;
+      }
+      case 'milestone': {
+        const m = S.ms[it.id] || {}; r.val = m.done ? 1 : 0; r.doneOn = m.done || null;
+        r.text = m.done ? 'Done' : it.deadline ? fmtShort(it.deadline).toUpperCase() : 'To do'; break;
       }
       case 'money': {
         const es = (S.entries[it.id] || []).filter((e) => days.includes(e.d)); r.list = es;
@@ -192,17 +198,11 @@
 
   function attention(S, it, t) {
     t = t || today();
-    if (it.section === 'week') {
-      if (it.target == null || it.type === 'derived') return null;
-      const st = weekStat(S, it, weekStart(t)); if (st.hit) return null;
-      const lt = lastTouched(S, it);
-      return diffDays(t, lt) >= 3 ? `No log for ${diffDays(t, lt)} days` : null;
-    }
-    if (it.type === 'consistency' || it.type === 'counter') return null;
-    const st = midStat(S, it, t); if (st.done) return null;
-    if (it.deadline) { const left = diffDays(it.deadline, t); if (left <= 7) return left < 0 ? `Overdue by ${-left} days` : left === 0 ? 'Due today' : `Due in ${left} days`; }
-    const idle = diffDays(t, lastTouched(S, it));
-    return idle >= 7 ? `Untouched for ${idle} days` : null;
+    // Only deadlines raise a flag. No "no log for X days" or "untouched" nags.
+    if (it.type !== 'milestone' || !it.deadline || (S.ms[it.id] || {}).done) return null;
+    const left = diffDays(it.deadline, t);
+    if (left > 7) return null;
+    return left < 0 ? `Overdue by ${-left} days` : left === 0 ? 'Due today' : `Due in ${left} days`;
   }
 
   const themeAttention = (S, themeId, t) => S.plan.items.filter((i) => i.themes.includes(themeId) && activeIn(i, weekStart(t || today()))).some((i) => attention(S, i, t));
@@ -280,6 +280,7 @@
           case 'oneliner': { const es = (S.entries[it.id] || []).filter((e) => days.includes(e.d)); line += es.length ? `${mark.trim() ? mark.trim() + ' — ' : ''}` + es.map((e) => `[${DOW_S[dow(e.d)]}] "${e.text}"`).join(' ') : `NOT UPDATED${mark}${st.latest ? ` (last: "${st.latest.text}", ${fmtShort(st.latest.d)})` : ''}`; break; }
           case 'yesno': line += st.latest ? `${st.latest.yes ? 'YES' : 'NO'}${mark}${st.latest.text ? ' — ' + st.latest.text : ''}` : `NOT SET${mark}`; break;
           case 'list': line += `${st.val}${it.target != null ? '/' + it.target + mark : ''}${st.list.length ? ' — ' + st.list.map((e) => `${e.name}${e.line ? ' (' + e.line + ')' : ''} [${DOW_S[dow(e.d)]}]`).join('; ') : ''}`; break;
+          case 'milestone': line += st.val ? `DONE ${fmtShort(st.doneOn)}${mark}` : `OPEN${it.deadline ? ` (deadline ${fmtShort(it.deadline)})` : ''}${mark}`; break;
           case 'money': line += st.list.length ? `${st.list.length} ${st.list.length === 1 ? "entry" : "entries"}${mark}, net ${st.text}` : `no entries${mark}`; break;
         }
         L.push(line);

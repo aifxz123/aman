@@ -1,5 +1,5 @@
 /* A MAN · offline cache. Bump VERSION on every release so phones pick up the new files. */
-const VERSION = 'aman-1.0.0';
+const VERSION = 'aman-1.1.0';
 const FILES = [
   './', 'index.html', 'styles.css', 'plan.js', 'logic.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
